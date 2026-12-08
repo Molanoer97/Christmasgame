@@ -110,6 +110,23 @@
       overflow: hidden;
     }
 
+    .answer-text-wrap {
+      display: flex;
+      align-items: center;
+      height: 100%;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .answer-text-label {
+      display: block;
+      width: 100%;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: break-word;
+      line-height: 1.12;
+    }
+
     /* Empty Unused Slot */
     .empty-slot {
       height: 64px;
@@ -523,16 +540,16 @@
         </div>
         <div class="grid grid-cols-4 gap-1.5">
           <button id="btnStageStart" type="button" class="stage-nav-btn bg-amber-400 text-slate-950 font-extrabold text-[11px] py-2 px-1.5 rounded-lg cursor-pointer">
-            1. Start
+1. Start
           </button>
           <button id="btnStageIntro" type="button" class="stage-nav-btn bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] py-2 px-1.5 rounded-lg cursor-pointer">
-            2. Intro Vid
+2. Intro Vid
           </button>
           <button id="btnStageBoard" type="button" class="stage-nav-btn bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] py-2 px-1.5 rounded-lg cursor-pointer">
-            3. Game Board
+3. Game Board
           </button>
           <button id="btnStageWinner" type="button" class="stage-nav-btn bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-[11px] py-2 px-1.5 rounded-lg cursor-pointer">
-            4. 🏆 Finale
+4. 🏆 Finale
           </button>
         </div>
       </div>
@@ -1336,6 +1353,39 @@
         } else {
           exitCleanFullscreen();
         }
+        requestAnimationFrame(fitAnswerBoxes);
+      }
+
+      function exitCleanFullscreen() {
+        document.body.classList.remove("theater-mode");
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch (e) {}
+        requestAnimationFrame(fitAnswerBoxes);
+      }
+
+      document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement) document.body.classList.remove("theater-mode");
+        requestAnimationFrame(fitAnswerBoxes);
+      });
+
+      function setViewMode(mode) {
+        gameState.viewMode = mode;
+        const dock = document.getElementById("presenterDock");
+        const btnSplit = document.getElementById("btnModeSplit");
+        const btnAud = document.getElementById("btnModeAudience");
+
+        if (mode === "audience") {
+          dock.classList.add("hidden");
+          btnAud.className = "bg-amber-400 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shadow transition cursor-pointer flex items-center gap-1.5";
+          btnSplit.className = "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs px-3 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5";
+        } else {
+          dock.classList.remove("hidden");
+          btnSplit.className = "bg-amber-400 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shadow transition cursor-pointer flex items-center gap-1.5";
+          btnAud.className = "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs px-3 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5";
+        }
+        requestAnimationFrame(fitAnswerBoxes);
       }
 
       function exitCleanFullscreen() {
@@ -1554,6 +1604,37 @@
       }
 
       // =========================================================================
+      // AUTO-FIT ANSWER TEXT INSIDE ANSWER BOXES
+      // =========================================================================
+      function getInitialAnswerSizeClass(text) {
+        const len = String(text || "").length;
+        if (len <= 18) return "text-base sm:text-xl";
+        if (len <= 32) return "text-sm sm:text-base";
+        if (len <= 48) return "text-xs sm:text-sm";
+        return "text-[11px] sm:text-xs";
+      }
+
+      function fitAnswerBoxes() {
+        const wrappers = document.querySelectorAll("#audBoardGrid .answer-text-wrap");
+        wrappers.forEach((wrap) => {
+          const label = wrap.querySelector(".answer-text-label");
+          if (!label) return;
+          label.style.fontSize = "";
+          const boxHeight = wrap.clientHeight;
+          const boxWidth = wrap.clientWidth;
+          if (!boxHeight || !boxWidth) return;
+
+          let size = parseFloat(window.getComputedStyle(label).fontSize) || 18;
+          while ((label.scrollHeight > boxHeight - 4 || label.scrollWidth > boxWidth) && size > 10) {
+            size -= 0.5;
+            label.style.fontSize = size + "px";
+          }
+        });
+      }
+
+      window.addEventListener("resize", fitAnswerBoxes);
+
+      // =========================================================================
       // 7. RENDERING ALL 4 AUDIENCE SCREENS & BUILT-IN PRESENTER PANEL
       // =========================================================================
       function renderAll() {
@@ -1645,6 +1726,7 @@
             return `<div class="empty-slot hidden md:block"></div>`;
           }
           const rev = gameState.revealedIndices.includes(slotIdx);
+          const sizeClass = getInitialAnswerSizeClass(ans.text);
           return `
             <div class="flip-card ${rev ? "revealed" : ""}">
               <div class="flip-card-inner">
@@ -1654,8 +1736,8 @@
                   </div>
                 </div>
                 <div class="flip-back">
-                  <div class="px-3.5 sm:px-4 flex-1 truncate">
-                    <span class="font-display text-base sm:text-xl font-bold uppercase tracking-wide text-white drop-shadow">
+                  <div class="answer-text-wrap px-2.5 sm:px-3.5 py-1 flex-1">
+                    <span class="answer-text-label font-display ${sizeClass} font-bold uppercase tracking-wide text-white drop-shadow">
                       ${escapeHtml(ans.text)}
                     </span>
                   </div>
@@ -1667,6 +1749,8 @@
             </div>
           `;
         }).join("");
+
+        fitAnswerBoxes();
 
         // Strike Overlay
         const strikeOverlay = document.getElementById("audStrikeOverlay");
